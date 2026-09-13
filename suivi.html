@@ -447,74 +447,18 @@ function chargerApprenants() {
     message.textContent =
         "⏳ Chargement des données...";
 
-    /* Supprimer un ancien script */
-    const ancien =
-        document.getElementById(
-            "script-google-apprenants"
-        );
+    const callbackName =
+        "recevoirApprenants_" + Date.now();
 
-    if (ancien) {
-        ancien.remove();
+    let termine = false;
+
+    const ancienScript =
+        document.getElementById("script-google-apprenants");
+
+    if (ancienScript) {
+        ancienScript.remove();
     }
 
-    /* Nom unique du callback */
-    const callbackName =
-        "recevoirApprenants_" +
-        Date.now();
-
-    /* Fonction appelée par Google Apps Script */
-    window[callbackName] =
-        function(donnees) {
-
-            try {
-
-                if (
-                    !donnees ||
-                    !Array.isArray(
-                        donnees.apprenants
-                    )
-                ) {
-                    throw new Error(
-                        "Données des apprenants indisponibles."
-                    );
-                }
-
-                apprenants =
-                    donnees.apprenants;
-
-                remplirFiltres(
-                    donnees
-                );
-
-                afficherApprenants();
-
-                message.textContent =
-                    "✅ " +
-                    apprenants.length +
-                    " apprenant(s) chargé(s).";
-
-            } catch (erreur) {
-
-                console.error(erreur);
-
-                message.textContent =
-                    "❌ Impossible de traiter les données des apprenants.";
-            }
-
-            /* Nettoyage */
-            delete window[callbackName];
-
-            const script =
-                document.getElementById(
-                    "script-google-apprenants"
-                );
-
-            if (script) {
-                script.remove();
-            }
-        };
-
-    /* Créer le script JSONP */
     const script =
         document.createElement("script");
 
@@ -523,6 +467,58 @@ function chargerApprenants() {
 
     script.type =
         "text/javascript";
+
+    script.async = true;
+
+    window[callbackName] =
+        function(donnees) {
+
+            if (termine) return;
+
+            try {
+
+                if (
+                    !donnees ||
+                    !Array.isArray(donnees.apprenants)
+                ) {
+                    throw new Error(
+                        "Réponse Apps Script invalide."
+                    );
+                }
+
+                apprenants =
+                    donnees.apprenants;
+
+                remplirFiltres(donnees);
+
+                afficherApprenants();
+
+                termine = true;
+
+                message.textContent =
+                    "✅ " +
+                    apprenants.length +
+                    " apprenant(s) chargé(s).";
+
+            } catch (erreur) {
+
+                console.error(
+                    "Erreur traitement données :",
+                    erreur
+                );
+
+                termine = true;
+
+                message.textContent =
+                    "❌ Erreur lors du traitement des données.";
+            }
+
+            delete window[callbackName];
+
+            if (script.parentNode) {
+                script.parentNode.removeChild(script);
+            }
+        };
 
     script.src =
         URL_SCRIPT +
@@ -534,8 +530,14 @@ function chargerApprenants() {
     script.onerror =
         function() {
 
+            if (termine) {
+                return;
+            }
+
+            termine = true;
+
             console.error(
-                "Impossible de charger Google Apps Script."
+                "Erreur de connexion à Google Apps Script."
             );
 
             message.textContent =
@@ -543,13 +545,18 @@ function chargerApprenants() {
 
             delete window[callbackName];
 
-            script.remove();
+            if (script.parentNode) {
+                script.parentNode.removeChild(script);
+            }
         };
 
     document.head.appendChild(script);
 
-    /* Délai de sécurité */
     setTimeout(function() {
+
+        if (termine) {
+            return;
+        }
 
         if (
             document.getElementById(
@@ -557,16 +564,21 @@ function chargerApprenants() {
             )
         ) {
 
+            termine = true;
+
             message.textContent =
                 "❌ Délai dépassé lors du chargement des apprenants.";
 
             delete window[callbackName];
 
-            document
-                .getElementById(
+            const scriptExistant =
+                document.getElementById(
                     "script-google-apprenants"
-                )
-                .remove();
+                );
+
+            if (scriptExistant) {
+                scriptExistant.remove();
+            }
         }
 
     }, 15000);
