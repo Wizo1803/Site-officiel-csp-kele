@@ -441,75 +441,134 @@ const URL_SCRIPT =
 
 function chargerApprenants() {
 
-    const message = document.getElementById("message");
-    message.textContent = "⏳ Chargement des données...";
+    const message =
+        document.getElementById("message");
 
-    const ancienne = document.getElementById("iframeDonnees");
-    if (ancienne) ancienne.remove();
+    message.textContent =
+        "⏳ Chargement des données...";
 
-    if (window.cspKeleMessageHandler) {
-        window.removeEventListener("message", window.cspKeleMessageHandler);
+    /* Supprimer un ancien script */
+    const ancien =
+        document.getElementById(
+            "script-google-apprenants"
+        );
+
+    if (ancien) {
+        ancien.remove();
     }
 
-    window.cspKeleMessageHandler = function(event) {
+    /* Nom unique du callback */
+    const callbackName =
+        "recevoirApprenants_" +
+        Date.now();
 
-        if (!event.data) return;
+    /* Fonction appelée par Google Apps Script */
+    window[callbackName] =
+        function(donnees) {
 
-        if (event.data.type === "APPRENANTS_CSP_KELE") {
             try {
-                const donnees = event.data.donnees;
 
-                if (!donnees || !Array.isArray(donnees.apprenants)) {
-                    throw new Error("Données des apprenants indisponibles.");
+                if (
+                    !donnees ||
+                    !Array.isArray(
+                        donnees.apprenants
+                    )
+                ) {
+                    throw new Error(
+                        "Données des apprenants indisponibles."
+                    );
                 }
 
-                apprenants = donnees.apprenants;
-                remplirFiltres(donnees);
+                apprenants =
+                    donnees.apprenants;
+
+                remplirFiltres(
+                    donnees
+                );
+
                 afficherApprenants();
 
                 message.textContent =
-                    "✅ " + apprenants.length + " apprenant(s) chargé(s).";
+                    "✅ " +
+                    apprenants.length +
+                    " apprenant(s) chargé(s).";
 
             } catch (erreur) {
+
                 console.error(erreur);
+
                 message.textContent =
                     "❌ Impossible de traiter les données des apprenants.";
             }
 
-            window.removeEventListener("message", window.cspKeleMessageHandler);
-            window.cspKeleMessageHandler = null;
-        }
+            /* Nettoyage */
+            delete window[callbackName];
 
-        if (event.data.type === "APPRENANTS_CSP_KELE_ERREUR") {
-            console.error(event.data.message);
-            message.textContent =
-                "❌ Erreur lors du chargement des apprenants.";
+            const script =
+                document.getElementById(
+                    "script-google-apprenants"
+                );
 
-            window.removeEventListener("message", window.cspKeleMessageHandler);
-            window.cspKeleMessageHandler = null;
-        }
-    };
+            if (script) {
+                script.remove();
+            }
+        };
 
-    window.addEventListener("message", window.cspKeleMessageHandler);
+    /* Créer le script JSONP */
+    const script =
+        document.createElement("script");
 
-    const iframe = document.createElement("iframe");
-    iframe.id = "iframeDonnees";
-    iframe.style.display = "none";
-    iframe.title = "Chargement des données des apprenants";
-    iframe.src = URL_SCRIPT + "?mode=iframe&t=" + Date.now();
+    script.id =
+        "script-google-apprenants";
 
-    document.body.appendChild(iframe);
+    script.type =
+        "text/javascript";
 
-    setTimeout(function() {
-        if (message.textContent === "⏳ Chargement des données...") {
+    script.src =
+        URL_SCRIPT +
+        "?callback=" +
+        encodeURIComponent(callbackName) +
+        "&t=" +
+        Date.now();
+
+    script.onerror =
+        function() {
+
+            console.error(
+                "Impossible de charger Google Apps Script."
+            );
+
             message.textContent =
                 "❌ Impossible de charger les apprenants.";
 
-            if (window.cspKeleMessageHandler) {
-                window.removeEventListener("message", window.cspKeleMessageHandler);
-                window.cspKeleMessageHandler = null;
-            }
+            delete window[callbackName];
+
+            script.remove();
+        };
+
+    document.head.appendChild(script);
+
+    /* Délai de sécurité */
+    setTimeout(function() {
+
+        if (
+            document.getElementById(
+                "script-google-apprenants"
+            )
+        ) {
+
+            message.textContent =
+                "❌ Délai dépassé lors du chargement des apprenants.";
+
+            delete window[callbackName];
+
+            document
+                .getElementById(
+                    "script-google-apprenants"
+                )
+                .remove();
         }
+
     }, 15000);
 }
 
