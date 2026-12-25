@@ -196,6 +196,30 @@
 
         }
 
+
+        .actions-cell { white-space: nowrap; }
+        .btn-modifier {
+            background: #f0a12b; color: #fff; padding: 7px 10px;
+            border-radius: 6px; border: 0; cursor: pointer; font-weight: bold;
+        }
+        .modal-edition {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,.58); padding: 20px; overflow-y: auto;
+        }
+        .modal-edition .boite {
+            max-width: 900px; margin: 20px auto; background: #fff;
+            border-radius: 12px; padding: 22px;
+        }
+        .grille-edition {
+            display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px;
+        }
+        .grille-edition .champ { min-width: 0; }
+        .modal-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
+        .btn-enregistrer { background:#198754; color:#fff; }
+        .btn-annuler { background:#6c757d; color:#fff; }
+        .note-edition { background:#eef5ff; border-left:4px solid #0b3d91; padding:10px; margin:12px 0; }
+        @media(max-width:600px) { .grille-edition { grid-template-columns:1fr; } }
+
     </style>
 
 </head>
@@ -408,6 +432,7 @@
                   <th>Année</th>
                   <th>Date inscription</th>
                   <th>Téléphone</th>
+                  <th>Action</th>
 
                 </tr>
 
@@ -423,6 +448,44 @@
 
 </div>
 
+
+
+<div id="modalEdition" class="modal-edition">
+  <div class="boite">
+    <h2>✏️ Modifier l'inscription</h2>
+    <div class="note-edition">
+      <strong>Numéro d'inscription :</strong> <span id="editNumero"></span><br>
+      Ce numéro sera conservé lors de la modification.
+    </div>
+    <div class="grille-edition">
+      <div class="champ"><label for="edNom">Nom</label><input id="edNom"></div>
+      <div class="champ"><label for="edPostnom">Postnom</label><input id="edPostnom"></div>
+      <div class="champ"><label for="edPrenom">Prénom</label><input id="edPrenom"></div>
+      <div class="champ"><label for="edSexe">Sexe</label><select id="edSexe"><option value="">Sélectionner</option><option>Masculin</option><option>Féminin</option></select></div>
+      <div class="champ"><label for="edDateNaissance">Date de naissance</label><input id="edDateNaissance" type="date"></div>
+      <div class="champ"><label for="edLieuNaissance">Lieu de naissance</label><input id="edLieuNaissance"></div>
+      <div class="champ"><label for="edAdresse">Adresse</label><input id="edAdresse"></div>
+      <div class="champ"><label for="edCentre">Centre</label><input id="edCentre"></div>
+      <div class="champ"><label for="edFiliere">Filière</label><input id="edFiliere"></div>
+      <div class="champ"><label for="edDuree">Durée</label><input id="edDuree"></div>
+      <div class="champ"><label for="edClasse">Classe</label><input id="edClasse"></div>
+      <div class="champ"><label for="edAnnee">Année académique</label><input id="edAnnee"></div>
+      <div class="champ"><label for="edDateInscription">Date d'inscription</label><input id="edDateInscription" type="date"></div>
+      <div class="champ"><label for="edTelephone">Téléphone</label><input id="edTelephone"></div>
+    </div>
+    <hr>
+    <h3 style="text-align:center">Autorisation de modification</h3>
+    <div class="grille-edition">
+      <div class="champ"><label for="edEmail">Email autorisé</label><input id="edEmail" type="email"></div>
+      <div class="champ"><label for="edMotDePasse">Mot de passe</label><input id="edMotDePasse" type="password"></div>
+    </div>
+    <div id="messageEdition" class="message"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-enregistrer" onclick="enregistrerModification()">💾 Enregistrer</button>
+      <button type="button" class="btn-annuler" onclick="fermerEdition()">Annuler</button>
+    </div>
+  </div>
+</div>
 
 <footer>
 
@@ -801,6 +864,19 @@ function afficherApprenants() {
 
         });
 
+        const celluleAction = document.createElement("td");
+        celluleAction.className = "actions-cell";
+
+        const boutonModifier = document.createElement("button");
+        boutonModifier.type = "button";
+        boutonModifier.className = "btn-modifier";
+        boutonModifier.textContent = "✏️ Modifier";
+        boutonModifier.addEventListener("click", function() {
+            ouvrirEdition(a.numero);
+        });
+
+        celluleAction.appendChild(boutonModifier);
+        ligne.appendChild(celluleAction);
 
         tableau.appendChild(ligne);
 
@@ -859,6 +935,172 @@ document.getElementById("annee")
         "input",
         afficherApprenants
     );
+
+
+
+// ===============================
+// MODIFICATION D'UN APPRENANT
+// ===============================
+
+let apprenantEnEdition = null;
+
+function datePourChamp(valeur) {
+    if (!valeur) return "";
+    const d = new Date(valeur);
+    if (isNaN(d.getTime())) return "";
+    return d.toISOString().slice(0, 10);
+}
+
+function ouvrirEdition(numero) {
+    const a = apprenants.find(function(x) {
+        return String(x.numero) === String(numero);
+    });
+
+    if (!a) {
+        alert("Apprenant introuvable dans la liste chargée.");
+        return;
+    }
+
+    apprenantEnEdition = a;
+    document.getElementById("editNumero").textContent = a.numero || "";
+
+    const champs = {
+        edNom: a.nom,
+        edPostnom: a.postnom,
+        edPrenom: a.prenom,
+        edSexe: a.sexe,
+        edDateNaissance: datePourChamp(a.dateNaissance),
+        edLieuNaissance: a.lieuNaissance,
+        edAdresse: a.adresse,
+        edCentre: a.centre,
+        edFiliere: a.filiere,
+        edDuree: a.duree,
+        edClasse: a.classe,
+        edAnnee: a.annee,
+        edDateInscription: datePourChamp(a.dateInscription),
+        edTelephone: a.telephone,
+        edEmail: "",
+        edMotDePasse: ""
+    };
+
+    Object.keys(champs).forEach(function(id) {
+        document.getElementById(id).value = champs[id] || "";
+    });
+
+    document.getElementById("messageEdition").textContent = "";
+    document.getElementById("modalEdition").style.display = "block";
+}
+
+function fermerEdition() {
+    document.getElementById("modalEdition").style.display = "none";
+    apprenantEnEdition = null;
+}
+
+function envoyerModification(payload) {
+    return new Promise(function(resolve) {
+        const nomIframe = "iframeEdition_" + Date.now();
+        const iframe = document.createElement("iframe");
+        iframe.name = nomIframe;
+        iframe.style.display = "none";
+        document.body.appendChild(iframe);
+
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = URL_SCRIPT;
+        form.target = nomIframe;
+        form.style.display = "none";
+
+        Object.keys(payload).forEach(function(cle) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = cle;
+            input.value = typeof payload[cle] === "object"
+                ? JSON.stringify(payload[cle])
+                : payload[cle];
+            form.appendChild(input);
+        });
+
+        let termine = false;
+
+        function nettoyage() {
+            window.removeEventListener("message", recevoir);
+            form.remove();
+            iframe.remove();
+        }
+
+        function recevoir(event) {
+            if (termine || !event.data || event.data.type !== "modification") return;
+            termine = true;
+            nettoyage();
+            resolve(event.data);
+        }
+
+        window.addEventListener("message", recevoir);
+        document.body.appendChild(form);
+        form.submit();
+
+        setTimeout(function() {
+            if (termine) return;
+            termine = true;
+            nettoyage();
+            resolve({
+                success: false,
+                message: "Aucune confirmation reçue du serveur. Vérifiez le déploiement Apps Script."
+            });
+        }, 12000);
+    });
+}
+
+async function enregistrerModification() {
+    if (!apprenantEnEdition) return;
+
+    const email = document.getElementById("edEmail").value.trim();
+    const motDePasse = document.getElementById("edMotDePasse").value;
+    const message = document.getElementById("messageEdition");
+
+    if (!email || !motDePasse) {
+        message.textContent = "❌ Veuillez saisir l'email et le mot de passe autorisés.";
+        return;
+    }
+
+    const donnees = {
+        nom: document.getElementById("edNom").value.trim(),
+        postnom: document.getElementById("edPostnom").value.trim(),
+        prenom: document.getElementById("edPrenom").value.trim(),
+        sexe: document.getElementById("edSexe").value,
+        dateNaissance: document.getElementById("edDateNaissance").value,
+        lieuNaissance: document.getElementById("edLieuNaissance").value.trim(),
+        adresse: document.getElementById("edAdresse").value.trim(),
+        centre: document.getElementById("edCentre").value.trim(),
+        filiere: document.getElementById("edFiliere").value.trim(),
+        duree: document.getElementById("edDuree").value.trim(),
+        classe: document.getElementById("edClasse").value.trim(),
+        annee: document.getElementById("edAnnee").value.trim(),
+        dateInscription: document.getElementById("edDateInscription").value,
+        telephone: document.getElementById("edTelephone").value.trim()
+    };
+
+    message.textContent = "⏳ Enregistrement en cours...";
+
+    const resultat = await envoyerModification({
+        action: "modifier",
+        email: email,
+        motDePasse: motDePasse,
+        numero: apprenantEnEdition.numero,
+        donnees: donnees
+    });
+
+    if (!resultat || resultat.success !== true) {
+        message.textContent = "❌ " + ((resultat && resultat.message) || "Modification non confirmée.");
+        return;
+    }
+
+    message.textContent = "✅ Modification enregistrée.";
+    setTimeout(function() {
+        fermerEdition();
+        chargerApprenants();
+    }, 1000);
+}
 
 
 chargerApprenants();
